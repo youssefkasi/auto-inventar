@@ -75,6 +75,11 @@
     background: #fff;
     color: var(--sidebar);
   }
+  #topbar-right {
+    display: flex;
+    gap: 8px;
+    flex-shrink: 0;
+  }
   #topbar-title {
     text-align: center;
     flex: 1;
@@ -434,7 +439,10 @@
       <h1 id="topbar-heading">Inventar</h1>
       <p id="topbar-sub">Fahrzeugbestand verwalten</p>
     </div>
-    <button class="icon-btn" id="btn-data" aria-label="Daten">⚙️</button>
+    <div id="topbar-right">
+      <button class="icon-btn" id="btn-quick-import" aria-label="Aus Datei laden">📥</button>
+      <button class="icon-btn" id="btn-data" aria-label="Daten">⚙️</button>
+    </div>
   </header>
 
   <main id="content">
@@ -583,6 +591,8 @@
         erstellt zusätzlich eine Datei <strong>auto_inventar.json</strong>, die du im
         Freigabe-Menü unter "In Dateien sichern" z. B. in einem Ordner "auto inventar"
         ablegen kannst — praktisch als Backup oder zum Übertragen auf ein anderes Gerät.
+        Über das 📥-Symbol oben in der App kannst du diese Datei jederzeit mit einem
+        Fingertipp direkt aus der Dateien-App laden.
       </p>
     </div>
   </div>
@@ -643,27 +653,29 @@
   }
 
   // ---------------------------------------------------------------- PERSISTENCE
+  // Nutzt localStorage - das ist im Browser selbst eingebaut, funktioniert
+  // komplett offline und speichert automatisch, ohne jede Nutzerinteraktion.
   async function loadData() {
     try {
-      const result = await window.storage.get(STORAGE_KEY, false);
-      if (result && result.value) {
-        const parsed = JSON.parse(result.value);
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
         state.inventory = parsed.inventory || [];
         state.sales = parsed.sales || [];
         state.nextId = parsed.nextId || 1;
       }
     } catch (e) {
-      // Kein gespeicherter Stand vorhanden - frischer Start.
+      // Kein gespeicherter Stand vorhanden oder ungültig - frischer Start.
     }
   }
 
   async function saveData() {
     try {
-      await window.storage.set(STORAGE_KEY, JSON.stringify({
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
         inventory: state.inventory,
         sales: state.sales,
         nextId: state.nextId,
-      }), false);
+      }));
     } catch (e) {
       console.error("Speichern fehlgeschlagen", e);
       showToast("Speichern fehlgeschlagen");
@@ -1099,6 +1111,7 @@
     document.getElementById("data-done").onclick = function () { document.getElementById("modal-data").hidden = true; };
     document.getElementById("btn-export").onclick = exportData;
     document.getElementById("btn-import").onclick = function () { document.getElementById("import-file-input").click(); };
+    document.getElementById("btn-quick-import").onclick = function () { document.getElementById("import-file-input").click(); };
     document.getElementById("import-file-input").addEventListener("change", function (e) {
       if (e.target.files && e.target.files[0]) {
         importData(e.target.files[0]);

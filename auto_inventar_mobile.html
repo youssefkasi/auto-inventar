@@ -1,0 +1,1195 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#1f2a44">
+<title>Auto Inventar & Verkauf</title>
+<style>
+  :root {
+    --bg: #f4f6f9;
+    --sidebar: #1f2a44;
+    --accent: #2f6fed;
+    --accent-dark: #2558c4;
+    --danger: #e0453c;
+    --danger-dark: #c23a32;
+    --success: #22a06b;
+    --success-dark: #1c8459;
+    --text: #1f2937;
+    --muted: #6b7280;
+    --card: #ffffff;
+    --row-alt: #eef2f9;
+    --border: #dbe2ee;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    height: 100%;
+    overflow: hidden;
+  }
+
+  #app {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    height: 100dvh;
+  }
+
+  /* ---------- Top bar ---------- */
+  #topbar {
+    background: var(--sidebar);
+    color: #fff;
+    padding-top: calc(var(--safe-top) + 10px);
+    padding-bottom: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-left: 12px;
+    padding-right: 12px;
+    flex-shrink: 0;
+  }
+  #topbar .icon-btn {
+    background: rgba(255,255,255,0.12);
+    border: none;
+    color: #fff;
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    font-size: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  #topbar .icon-btn.active {
+    background: #fff;
+    color: var(--sidebar);
+  }
+  #topbar-title {
+    text-align: center;
+    flex: 1;
+  }
+  #topbar-title h1 {
+    font-size: 17px;
+    margin: 0;
+    font-weight: 700;
+  }
+  #topbar-title p {
+    font-size: 11px;
+    margin: 2px 0 0;
+    color: #c6d2f0;
+  }
+
+  /* ---------- Content ---------- */
+  #content {
+    flex: 1;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 12px 12px 130px;
+  }
+
+  .filter-status {
+    font-size: 12px;
+    color: var(--muted);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+    padding: 0 4px;
+  }
+  .filter-status button {
+    background: none;
+    border: none;
+    color: var(--accent);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 4px;
+  }
+
+  .empty-state {
+    text-align: center;
+    color: var(--muted);
+    padding: 60px 20px;
+    font-size: 14px;
+  }
+  .empty-state .emoji { font-size: 40px; display: block; margin-bottom: 10px; }
+
+  .car-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 14px;
+    margin-bottom: 10px;
+  }
+  .car-card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .car-card-title {
+    font-weight: 700;
+    font-size: 16px;
+  }
+  .car-card-price {
+    font-weight: 700;
+    font-size: 15px;
+    color: var(--accent);
+    white-space: nowrap;
+  }
+  .car-card-price.profit-pos { color: var(--success); }
+  .car-card-price.profit-neg { color: var(--danger); }
+  .car-card-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    margin-top: 8px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .car-card-meta span { white-space: nowrap; }
+  .car-card-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .car-card-actions button {
+    flex: 1;
+    border: none;
+    border-radius: 10px;
+    padding: 9px 6px;
+    font-size: 12.5px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+  }
+  .btn-edit { background: #e6edfd; color: var(--accent-dark); }
+  .btn-sell { background: #e2f6ec; color: var(--success-dark); }
+  .btn-delete { background: #fbe4e2; color: var(--danger-dark); }
+  .btn-restore { background: #e6edfd; color: var(--accent-dark); }
+
+  /* ---------- Summary bar ---------- */
+  #summary-bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: calc(58px + var(--safe-bottom));
+    background: rgba(255,255,255,0.96);
+    backdrop-filter: blur(6px);
+    border-top: 1px solid var(--border);
+    padding: 8px 14px;
+    display: flex;
+    justify-content: space-between;
+    font-size: 12.5px;
+  }
+  #summary-bar .stat-label { color: var(--muted); font-size: 10.5px; }
+  #summary-bar .stat-value { font-weight: 700; font-size: 13.5px; }
+
+  /* ---------- FAB ---------- */
+  #fab-add {
+    position: fixed;
+    right: 18px;
+    bottom: calc(58px + var(--safe-bottom) + 56px);
+    width: 54px;
+    height: 54px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    font-size: 26px;
+    box-shadow: 0 6px 16px rgba(47,111,237,0.4);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* ---------- Tab bar ---------- */
+  #tabbar {
+    display: flex;
+    background: #fff;
+    border-top: 1px solid var(--border);
+    padding-bottom: var(--safe-bottom);
+    flex-shrink: 0;
+  }
+  #tabbar button {
+    flex: 1;
+    border: none;
+    background: none;
+    padding: 8px 0 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    font-size: 11px;
+    color: var(--muted);
+    font-weight: 600;
+  }
+  #tabbar button .tab-icon { font-size: 20px; }
+  #tabbar button.active { color: var(--accent); }
+
+  /* ---------- Modals ---------- */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(15,20,30,0.45);
+    display: flex;
+    align-items: flex-end;
+    z-index: 50;
+  }
+  .modal-overlay[hidden] { display: none; }
+  .modal-sheet {
+    background: #fff;
+    width: 100%;
+    max-height: 90vh;
+    border-radius: 18px 18px 0 0;
+    display: flex;
+    flex-direction: column;
+    padding-bottom: var(--safe-bottom);
+    animation: slideUp 0.18s ease-out;
+  }
+  @keyframes slideUp {
+    from { transform: translateY(24px); opacity: 0.6; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+  .modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 16px 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  .modal-header h2 { font-size: 16px; margin: 0; }
+  .modal-header button {
+    background: none;
+    border: none;
+    color: var(--accent);
+    font-size: 15px;
+    font-weight: 600;
+    padding: 4px 6px;
+  }
+  .modal-body {
+    padding: 14px 16px 20px;
+    overflow-y: auto;
+  }
+  .field { margin-bottom: 14px; }
+  .field label {
+    display: block;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--muted);
+    margin-bottom: 5px;
+  }
+  .field input {
+    width: 100%;
+    padding: 11px 12px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    font-size: 16px;
+    background: #fafbfd;
+  }
+  .field input:focus { outline: 2px solid var(--accent); border-color: var(--accent); }
+  .field-hint { font-size: 11px; color: var(--muted); margin-top: 4px; }
+  .field-error { font-size: 11.5px; color: var(--danger); margin-top: 4px; display: none; }
+  .field.has-error input { border-color: var(--danger); }
+  .field.has-error .field-error { display: block; }
+
+  .modal-error-banner {
+    background: #fbe4e2;
+    color: var(--danger-dark);
+    padding: 10px 12px;
+    border-radius: 10px;
+    font-size: 13px;
+    margin-bottom: 12px;
+    display: none;
+  }
+  .modal-error-banner.visible { display: block; }
+
+  .btn-primary-full {
+    width: 100%;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    padding: 13px;
+    border-radius: 12px;
+    font-size: 15px;
+    font-weight: 700;
+    margin-top: 4px;
+  }
+  .btn-danger-full {
+    width: 100%;
+    background: var(--danger);
+    color: #fff;
+    border: none;
+    padding: 13px;
+    border-radius: 12px;
+    font-size: 15px;
+    font-weight: 700;
+    margin-top: 10px;
+  }
+  .btn-secondary-full {
+    width: 100%;
+    background: #eef1f6;
+    color: var(--text);
+    border: none;
+    padding: 13px;
+    border-radius: 12px;
+    font-size: 15px;
+    font-weight: 600;
+    margin-top: 10px;
+  }
+
+  .confirm-text { font-size: 14.5px; line-height: 1.5; margin-bottom: 4px; }
+  .confirm-warning { font-size: 12.5px; color: var(--danger-dark); margin-top: 8px; }
+
+  .data-menu-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 13px 4px;
+    border-bottom: 1px solid var(--border);
+    font-size: 14.5px;
+  }
+  .data-menu-item:last-of-type { border-bottom: none; }
+  .data-menu-item button {
+    margin-left: auto;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    padding: 8px 14px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .data-menu-note {
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.5;
+    margin-top: 10px;
+  }
+
+  #toast {
+    position: fixed;
+    left: 50%;
+    bottom: calc(58px + var(--safe-bottom) + 20px);
+    transform: translateX(-50%);
+    background: #1f2937;
+    color: #fff;
+    padding: 10px 16px;
+    border-radius: 10px;
+    font-size: 13px;
+    z-index: 100;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s;
+  }
+  #toast.visible { opacity: 1; }
+
+  #loading-overlay {
+    position: fixed;
+    inset: 0;
+    background: var(--bg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 200;
+    flex-direction: column;
+    gap: 10px;
+    color: var(--muted);
+    font-size: 13px;
+  }
+  #loading-overlay .spinner {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: 3px solid var(--border);
+    border-top-color: var(--accent);
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<div id="loading-overlay">
+  <div class="spinner"></div>
+  <div>Lädt Daten…</div>
+</div>
+
+<div id="app">
+  <header id="topbar">
+    <button class="icon-btn" id="btn-filter" aria-label="Suche/Filter">🔍</button>
+    <div id="topbar-title">
+      <h1 id="topbar-heading">Inventar</h1>
+      <p id="topbar-sub">Fahrzeugbestand verwalten</p>
+    </div>
+    <button class="icon-btn" id="btn-data" aria-label="Daten">⚙️</button>
+  </header>
+
+  <main id="content">
+    <div id="filter-status-inventory" class="filter-status" hidden></div>
+    <div id="list-inventory"></div>
+
+    <div id="filter-status-sales" class="filter-status" hidden></div>
+    <div id="list-sales" hidden></div>
+  </main>
+
+  <div id="summary-bar"></div>
+  <button id="fab-add">＋</button>
+
+  <nav id="tabbar">
+    <button id="tab-inventory" class="active">
+      <span class="tab-icon">📦</span>
+      <span>Inventar</span>
+    </button>
+    <button id="tab-sales">
+      <span class="tab-icon">💶</span>
+      <span>Verkäufe</span>
+    </button>
+  </nav>
+</div>
+
+<!-- Add/Edit car sheet -->
+<div class="modal-overlay" id="modal-form" hidden>
+  <div class="modal-sheet">
+    <div class="modal-header">
+      <button id="form-cancel">Abbrechen</button>
+      <h2 id="form-title">Neues Fahrzeug</h2>
+      <button id="form-save">Speichern</button>
+    </div>
+    <div class="modal-body">
+      <div class="modal-error-banner" id="form-error"></div>
+
+      <div class="field">
+        <label for="f-marke">Marke</label>
+        <input id="f-marke" type="text" placeholder="z. B. Volkswagen">
+      </div>
+      <div class="field">
+        <label for="f-modell">Modell</label>
+        <input id="f-modell" type="text" placeholder="z. B. Golf">
+      </div>
+      <div class="field">
+        <label for="f-vin">VIN (genau 17 Zeichen)</label>
+        <input id="f-vin" type="text" maxlength="17" autocapitalize="characters" autocorrect="off" placeholder="z. B. WVWZZZ1KZAW123456">
+      </div>
+      <div class="field">
+        <label for="f-kennzeichen">Kennzeichen</label>
+        <input id="f-kennzeichen" type="text" autocapitalize="characters" autocorrect="off" placeholder="z. B. K-AB 123">
+      </div>
+      <div class="field">
+        <label for="f-erstzulassung">Erstzulassung</label>
+        <input id="f-erstzulassung" type="text" placeholder="z. B. 05/2020">
+      </div>
+      <div class="field">
+        <label for="f-km">Kilometerstand</label>
+        <input id="f-km" type="text" inputmode="decimal" placeholder="z. B. 85000">
+      </div>
+      <div class="field">
+        <label for="f-kaufpreis">Kaufpreis (€)</label>
+        <input id="f-kaufpreis" type="text" inputmode="decimal" placeholder="z. B. 12500">
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Filter sheet -->
+<div class="modal-overlay" id="modal-filter" hidden>
+  <div class="modal-sheet">
+    <div class="modal-header">
+      <button id="filter-reset">Zurücksetzen</button>
+      <h2>🔍 Suchen</h2>
+      <button id="filter-done">Fertig</button>
+    </div>
+    <div class="modal-body">
+      <div class="field"><label for="s-marke">Marke</label><input id="s-marke" type="text"></div>
+      <div class="field"><label for="s-modell">Modell</label><input id="s-modell" type="text"></div>
+      <div class="field"><label for="s-vin">VIN</label><input id="s-vin" type="text" autocapitalize="characters" autocorrect="off"></div>
+      <div class="field"><label for="s-kennzeichen">Kennzeichen</label><input id="s-kennzeichen" type="text" autocapitalize="characters" autocorrect="off"></div>
+      <div class="field"><label for="s-erstzulassung">Erstzulassung</label><input id="s-erstzulassung" type="text"></div>
+      <div class="field"><label for="s-km">Kilometerstand</label><input id="s-km" type="text" inputmode="decimal"></div>
+      <div class="field"><label for="s-kaufpreis">Kaufpreis</label><input id="s-kaufpreis" type="text" inputmode="decimal"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Sell sheet -->
+<div class="modal-overlay" id="modal-sell" hidden>
+  <div class="modal-sheet">
+    <div class="modal-header">
+      <button id="sell-cancel">Abbrechen</button>
+      <h2>Fahrzeug verkaufen</h2>
+      <span style="width:64px"></span>
+    </div>
+    <div class="modal-body">
+      <p class="confirm-text" id="sell-text"></p>
+      <div class="modal-error-banner" id="sell-error"></div>
+      <div class="field">
+        <label for="sell-price">Verkaufspreis (€)</label>
+        <input id="sell-price" type="text" inputmode="decimal" placeholder="z. B. 14200">
+      </div>
+      <button class="btn-primary-full" id="sell-confirm">✓ Verkaufen</button>
+    </div>
+  </div>
+</div>
+
+<!-- Generic confirm sheet -->
+<div class="modal-overlay" id="modal-confirm" hidden>
+  <div class="modal-sheet">
+    <div class="modal-header">
+      <span style="width:64px"></span>
+      <h2 id="confirm-title">Bestätigen</h2>
+      <span style="width:64px"></span>
+    </div>
+    <div class="modal-body">
+      <p class="confirm-text" id="confirm-text"></p>
+      <p class="confirm-warning" id="confirm-warning" hidden></p>
+      <button class="btn-danger-full" id="confirm-yes">Bestätigen</button>
+      <button class="btn-secondary-full" id="confirm-no">Abbrechen</button>
+    </div>
+  </div>
+</div>
+
+<!-- Data (export/import) sheet -->
+<div class="modal-overlay" id="modal-data" hidden>
+  <div class="modal-sheet">
+    <div class="modal-header">
+      <span style="width:64px"></span>
+      <h2>Daten</h2>
+      <button id="data-done">Fertig</button>
+    </div>
+    <div class="modal-body">
+      <div class="data-menu-item">
+        <span>📤 In Dateien-App sichern</span>
+        <button id="btn-export">Exportieren</button>
+      </div>
+      <div class="data-menu-item">
+        <span>📥 Aus Datei wiederherstellen</span>
+        <button id="btn-import">Importieren</button>
+      </div>
+      <input type="file" id="import-file-input" accept="application/json,.json" hidden>
+      <p class="data-menu-note">
+        Deine Daten werden automatisch auf diesem Gerät gespeichert. "Exportieren"
+        erstellt zusätzlich eine Datei <strong>auto_inventar.json</strong>, die du im
+        Freigabe-Menü unter "In Dateien sichern" z. B. in einem Ordner "auto inventar"
+        ablegen kannst — praktisch als Backup oder zum Übertragen auf ein anderes Gerät.
+      </p>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  // ---------------------------------------------------------------- STATE
+  const state = {
+    inventory: [],
+    sales: [],
+    nextId: 1,
+    activeTab: "inventory",
+    invFilters: { marke:"", modell:"", vin:"", kennzeichen:"", erstzulassung:"", km:"", kaufpreis:"" },
+    salesFilters: { marke:"", modell:"", vin:"", kennzeichen:"", erstzulassung:"", km:"", kaufpreis:"" },
+    editingId: null,
+    sellingId: null,
+    pendingConfirm: null,
+  };
+
+  const STORAGE_KEY = "auto_inventar_data";
+
+  // ---------------------------------------------------------------- HELPERS
+  function fmtMoney(value) {
+    const num = Number(value) || 0;
+    return num.toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
+  }
+  function fmtKm(value) {
+    const num = Number(value) || 0;
+    return num.toLocaleString("de-DE", { maximumFractionDigits: 0 }) + " km";
+  }
+  function parseNumber(text) {
+    if (text === null || text === undefined) return 0;
+    const trimmed = String(text).trim();
+    if (trimmed === "") return 0;
+    const normalized = trimmed.replace(",", ".");
+    const val = parseFloat(normalized);
+    return isNaN(val) ? null : val;
+  }
+  function plainNumber(value) {
+    const num = Number(value) || 0;
+    return Number.isInteger(num) ? String(num) : String(num);
+  }
+  function escapeHtml(str) {
+    return String(str ?? "").replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function showToast(msg) {
+    const t = document.getElementById("toast");
+    t.textContent = msg;
+    t.classList.add("visible");
+    setTimeout(function () { t.classList.remove("visible"); }, 2200);
+  }
+
+  // ---------------------------------------------------------------- PERSISTENCE
+  async function loadData() {
+    try {
+      const result = await window.storage.get(STORAGE_KEY, false);
+      if (result && result.value) {
+        const parsed = JSON.parse(result.value);
+        state.inventory = parsed.inventory || [];
+        state.sales = parsed.sales || [];
+        state.nextId = parsed.nextId || 1;
+      }
+    } catch (e) {
+      // Kein gespeicherter Stand vorhanden - frischer Start.
+    }
+  }
+
+  async function saveData() {
+    try {
+      await window.storage.set(STORAGE_KEY, JSON.stringify({
+        inventory: state.inventory,
+        sales: state.sales,
+        nextId: state.nextId,
+      }), false);
+    } catch (e) {
+      console.error("Speichern fehlgeschlagen", e);
+      showToast("Speichern fehlgeschlagen");
+    }
+  }
+
+  // ---------------------------------------------------------------- FILTERS
+  function matchesFilters(car, filters) {
+    function contains(filterVal, carVal) {
+      if (!filterVal) return true;
+      return String(carVal ?? "").toLowerCase().indexOf(filterVal.toLowerCase()) !== -1;
+    }
+    return contains(filters.marke, car.marke)
+      && contains(filters.modell, car.modell)
+      && contains(filters.vin, car.vin)
+      && contains(filters.kennzeichen, car.kennzeichen)
+      && contains(filters.erstzulassung, car.erstzulassung)
+      && contains(filters.km, plainNumber(car.km))
+      && contains(filters.kaufpreis, plainNumber(car.kaufpreis));
+  }
+  function isFilterActive(filters) {
+    return Object.values(filters).some(function (v) { return v && v.length > 0; });
+  }
+
+  // ---------------------------------------------------------------- RENDER: INVENTORY
+  function renderInventory() {
+    const listEl = document.getElementById("list-inventory");
+    const statusEl = document.getElementById("filter-status-inventory");
+    const active = isFilterActive(state.invFilters);
+    const filtered = active
+      ? state.inventory.filter(function (c) { return matchesFilters(c, state.invFilters); })
+      : state.inventory;
+
+    if (active) {
+      const filteredValue = filtered.reduce(function (sum, c) { return sum + (Number(c.kaufpreis) || 0); }, 0);
+      statusEl.hidden = false;
+      statusEl.innerHTML =
+        '<span>Zeigt ' + filtered.length + ' von ' + state.inventory.length + ' Fahrzeugen &middot; Wert: ' + fmtMoney(filteredValue) + '</span>' +
+        '<button id="inv-filter-reset-inline">Zurücksetzen</button>';
+      document.getElementById("inv-filter-reset-inline").onclick = function () {
+        state.invFilters = { marke:"", modell:"", vin:"", kennzeichen:"", erstzulassung:"", km:"", kaufpreis:"" };
+        renderInventory();
+      };
+    } else {
+      statusEl.hidden = true;
+      statusEl.innerHTML = "";
+    }
+
+    if (filtered.length === 0) {
+      listEl.innerHTML = '<div class="empty-state"><span class="emoji">📦</span>' +
+        (active ? "Keine Treffer für diese Suche" : "Noch keine Fahrzeuge im Inventar") + '</div>';
+    } else {
+      listEl.innerHTML = filtered.map(function (car) {
+        return '' +
+          '<div class="car-card" data-id="' + car.id + '">' +
+            '<div class="car-card-top">' +
+              '<div class="car-card-title">' + escapeHtml(car.marke) + ' ' + escapeHtml(car.modell) + '</div>' +
+              '<div class="car-card-price">' + fmtMoney(car.kaufpreis) + '</div>' +
+            '</div>' +
+            '<div class="car-card-meta">' +
+              '<span>🔢 ' + (car.vin ? escapeHtml(car.vin) : '–') + '</span>' +
+              '<span>🚗 ' + (car.kennzeichen ? escapeHtml(car.kennzeichen) : '–') + '</span>' +
+            '</div>' +
+            '<div class="car-card-meta">' +
+              '<span>📅 ' + (car.erstzulassung ? escapeHtml(car.erstzulassung) : '–') + '</span>' +
+              '<span>🛣️ ' + fmtKm(car.km) + '</span>' +
+            '</div>' +
+            '<div class="car-card-actions">' +
+              '<button class="btn-edit" data-action="edit" data-id="' + car.id + '">✎ Bearbeiten</button>' +
+              '<button class="btn-sell" data-action="sell" data-id="' + car.id + '">✓ Verkauft</button>' +
+              '<button class="btn-delete" data-action="delete" data-id="' + car.id + '">🗑 Löschen</button>' +
+            '</div>' +
+          '</div>';
+      }).join("");
+    }
+
+    renderSummaryBar();
+  }
+
+  // ---------------------------------------------------------------- RENDER: SALES
+  function renderSales() {
+    const listEl = document.getElementById("list-sales");
+    const statusEl = document.getElementById("filter-status-sales");
+    const active = isFilterActive(state.salesFilters);
+    const filtered = active
+      ? state.sales.filter(function (c) { return matchesFilters(c, state.salesFilters); })
+      : state.sales;
+
+    if (active) {
+      const filteredRevenue = filtered.reduce(function (sum, c) { return sum + (Number(c.verkaufspreis) || 0); }, 0);
+      const filteredProfit = filtered.reduce(function (sum, c) { return sum + (Number(c.gewinn) || 0); }, 0);
+      statusEl.hidden = false;
+      statusEl.innerHTML =
+        '<span>Zeigt ' + filtered.length + ' von ' + state.sales.length + ' Verkäufen &middot; Umsatz: ' + fmtMoney(filteredRevenue) + ' &middot; Gewinn: ' + fmtMoney(filteredProfit) + '</span>' +
+        '<button id="sales-filter-reset-inline">Zurücksetzen</button>';
+      document.getElementById("sales-filter-reset-inline").onclick = function () {
+        state.salesFilters = { marke:"", modell:"", vin:"", kennzeichen:"", erstzulassung:"", km:"", kaufpreis:"" };
+        renderSales();
+      };
+    } else {
+      statusEl.hidden = true;
+      statusEl.innerHTML = "";
+    }
+
+    if (filtered.length === 0) {
+      listEl.innerHTML = '<div class="empty-state"><span class="emoji">💶</span>' +
+        (active ? "Keine Treffer für diese Suche" : "Noch keine Verkäufe erfasst") + '</div>';
+    } else {
+      listEl.innerHTML = filtered.map(function (sale) {
+        const profitClass = sale.gewinn >= 0 ? "profit-pos" : "profit-neg";
+        return '' +
+          '<div class="car-card" data-id="' + sale.id + '">' +
+            '<div class="car-card-top">' +
+              '<div class="car-card-title">' + escapeHtml(sale.marke) + ' ' + escapeHtml(sale.modell) + '</div>' +
+              '<div class="car-card-price ' + profitClass + '">' + fmtMoney(sale.gewinn) + '</div>' +
+            '</div>' +
+            '<div class="car-card-meta">' +
+              '<span>🔢 ' + (sale.vin ? escapeHtml(sale.vin) : '–') + '</span>' +
+              '<span>🚗 ' + (sale.kennzeichen ? escapeHtml(sale.kennzeichen) : '–') + '</span>' +
+            '</div>' +
+            '<div class="car-card-meta">' +
+              '<span>Kauf: ' + fmtMoney(sale.kaufpreis) + '</span>' +
+              '<span>Verkauf: ' + fmtMoney(sale.verkaufspreis) + '</span>' +
+            '</div>' +
+            '<div class="car-card-actions">' +
+              '<button class="btn-restore" data-action="restore" data-id="' + sale.id + '">↩ Zurück ins Inventar</button>' +
+              '<button class="btn-delete" data-action="delete-sale" data-id="' + sale.id + '">🗑 Endgültig löschen</button>' +
+            '</div>' +
+          '</div>';
+      }).join("");
+    }
+
+    renderSummaryBar();
+  }
+
+  function renderSummaryBar() {
+    const bar = document.getElementById("summary-bar");
+    if (state.activeTab === "inventory") {
+      const total = state.inventory.reduce(function (s, c) { return s + (Number(c.kaufpreis) || 0); }, 0);
+      bar.innerHTML =
+        '<div><div class="stat-label">Bestandswert</div><div class="stat-value">' + fmtMoney(total) + '</div></div>' +
+        '<div style="text-align:right"><div class="stat-label">Fahrzeuge</div><div class="stat-value">' + state.inventory.length + '</div></div>';
+    } else {
+      const revenue = state.sales.reduce(function (s, c) { return s + (Number(c.verkaufspreis) || 0); }, 0);
+      const profit = state.sales.reduce(function (s, c) { return s + (Number(c.gewinn) || 0); }, 0);
+      bar.innerHTML =
+        '<div><div class="stat-label">Gesamtumsatz</div><div class="stat-value">' + fmtMoney(revenue) + '</div></div>' +
+        '<div style="text-align:right"><div class="stat-label">Gewinn vor Steuern</div><div class="stat-value">' + fmtMoney(profit) + '</div></div>';
+    }
+  }
+
+  // ---------------------------------------------------------------- TABS
+  function setActiveTab(tab) {
+    state.activeTab = tab;
+    const isInv = tab === "inventory";
+    document.getElementById("tab-inventory").classList.toggle("active", isInv);
+    document.getElementById("tab-sales").classList.toggle("active", !isInv);
+    document.getElementById("list-inventory").hidden = !isInv;
+    document.getElementById("filter-status-inventory").hidden = !isInv || !isFilterActive(state.invFilters);
+    document.getElementById("list-sales").hidden = isInv;
+    document.getElementById("filter-status-sales").hidden = isInv || !isFilterActive(state.salesFilters);
+    document.getElementById("fab-add").hidden = !isInv;
+    document.getElementById("topbar-heading").textContent = isInv ? "Inventar" : "Verkäufe";
+    document.getElementById("topbar-sub").textContent = isInv ? "Fahrzeugbestand verwalten" : "Verkäufe & Gewinn im Blick";
+    document.getElementById("btn-filter").classList.toggle("active", isFilterActive(isInv ? state.invFilters : state.salesFilters));
+    renderSummaryBar();
+  }
+
+  // ---------------------------------------------------------------- ADD/EDIT FORM
+  function openCarForm(car) {
+    state.editingId = car ? car.id : null;
+    document.getElementById("form-title").textContent = car ? "Fahrzeug bearbeiten" : "Neues Fahrzeug";
+    document.getElementById("f-marke").value = car ? car.marke : "";
+    document.getElementById("f-modell").value = car ? car.modell : "";
+    document.getElementById("f-vin").value = car ? car.vin : "";
+    document.getElementById("f-kennzeichen").value = car ? car.kennzeichen : "";
+    document.getElementById("f-erstzulassung").value = car ? car.erstzulassung : "";
+    document.getElementById("f-km").value = car ? plainNumber(car.km) : "";
+    document.getElementById("f-kaufpreis").value = car ? plainNumber(car.kaufpreis) : "";
+    hideFormError();
+    document.getElementById("modal-form").hidden = false;
+  }
+  function closeCarForm() {
+    document.getElementById("modal-form").hidden = true;
+  }
+  function showFormError(msg) {
+    const el = document.getElementById("form-error");
+    el.textContent = msg;
+    el.classList.add("visible");
+  }
+  function hideFormError() {
+    const el = document.getElementById("form-error");
+    el.textContent = "";
+    el.classList.remove("visible");
+  }
+
+  function saveCarForm() {
+    const marke = document.getElementById("f-marke").value.trim();
+    const modell = document.getElementById("f-modell").value.trim();
+    const vin = document.getElementById("f-vin").value.trim().toUpperCase();
+    const kennzeichen = document.getElementById("f-kennzeichen").value.trim().toUpperCase();
+    const erstzulassung = document.getElementById("f-erstzulassung").value.trim();
+    const kmRaw = document.getElementById("f-km").value;
+    const kaufpreisRaw = document.getElementById("f-kaufpreis").value;
+
+    if (!marke || !modell) {
+      showFormError("Bitte mindestens Marke und Modell angeben.");
+      return;
+    }
+    if (vin.length !== 17) {
+      showFormError("Die VIN muss genau 17 Zeichen lang sein (aktuell " + vin.length + " Zeichen).");
+      return;
+    }
+    const km = parseNumber(kmRaw);
+    if (km === null) {
+      showFormError("'Kilometerstand' muss eine Zahl sein.");
+      return;
+    }
+    const kaufpreis = parseNumber(kaufpreisRaw);
+    if (kaufpreis === null) {
+      showFormError("'Kaufpreis' muss eine Zahl sein.");
+      return;
+    }
+
+    if (state.editingId !== null) {
+      const idx = state.inventory.findIndex(function (c) { return c.id === state.editingId; });
+      if (idx !== -1) {
+        state.inventory[idx] = Object.assign({}, state.inventory[idx], {
+          marke: marke, modell: modell, vin: vin, kennzeichen: kennzeichen,
+          erstzulassung: erstzulassung, km: km, kaufpreis: kaufpreis,
+        });
+      }
+    } else {
+      state.inventory.push({
+        id: state.nextId++, marke: marke, modell: modell, vin: vin, kennzeichen: kennzeichen,
+        erstzulassung: erstzulassung, km: km, kaufpreis: kaufpreis,
+      });
+    }
+
+    saveData();
+    closeCarForm();
+    renderInventory();
+    showToast(state.editingId !== null ? "Fahrzeug aktualisiert" : "Fahrzeug hinzugefügt");
+  }
+
+  // ---------------------------------------------------------------- SELL FLOW
+  function openSellModal(carId) {
+    const car = state.inventory.find(function (c) { return c.id === carId; });
+    if (!car) return;
+    state.sellingId = carId;
+    document.getElementById("sell-text").textContent = "Verkaufspreis für " + car.marke + " " + car.modell + " eingeben.";
+    document.getElementById("sell-price").value = "";
+    document.getElementById("sell-error").classList.remove("visible");
+    document.getElementById("modal-sell").hidden = false;
+  }
+  function closeSellModal() {
+    document.getElementById("modal-sell").hidden = true;
+    state.sellingId = null;
+  }
+  function confirmSell() {
+    const car = state.inventory.find(function (c) { return c.id === state.sellingId; });
+    if (!car) return;
+    const priceRaw = document.getElementById("sell-price").value;
+    const price = parseNumber(priceRaw);
+    if (price === null) {
+      const el = document.getElementById("sell-error");
+      el.textContent = "Bitte eine gültige Zahl für den Verkaufspreis eingeben.";
+      el.classList.add("visible");
+      return;
+    }
+    state.inventory = state.inventory.filter(function (c) { return c.id !== car.id; });
+    const sold = Object.assign({}, car, { verkaufspreis: price, gewinn: price - car.kaufpreis });
+    state.sales.push(sold);
+    saveData();
+    closeSellModal();
+    renderInventory();
+    renderSales();
+    showToast("Verkauft — Gewinn " + fmtMoney(sold.gewinn));
+  }
+
+  // ---------------------------------------------------------------- GENERIC CONFIRM
+  function openConfirm(opts) {
+    document.getElementById("confirm-title").textContent = opts.title;
+    document.getElementById("confirm-text").textContent = opts.message;
+    const warnEl = document.getElementById("confirm-warning");
+    if (opts.warning) {
+      warnEl.textContent = opts.warning;
+      warnEl.hidden = false;
+    } else {
+      warnEl.hidden = true;
+    }
+    document.getElementById("confirm-yes").textContent = opts.confirmLabel || "Bestätigen";
+    state.pendingConfirm = opts.onConfirm;
+    document.getElementById("modal-confirm").hidden = false;
+  }
+  function closeConfirm() {
+    document.getElementById("modal-confirm").hidden = true;
+    state.pendingConfirm = null;
+  }
+
+  // ---------------------------------------------------------------- FILTER SHEET
+  function openFilterSheet() {
+    const filters = state.activeTab === "inventory" ? state.invFilters : state.salesFilters;
+    document.getElementById("s-marke").value = filters.marke;
+    document.getElementById("s-modell").value = filters.modell;
+    document.getElementById("s-vin").value = filters.vin;
+    document.getElementById("s-kennzeichen").value = filters.kennzeichen;
+    document.getElementById("s-erstzulassung").value = filters.erstzulassung;
+    document.getElementById("s-km").value = filters.km;
+    document.getElementById("s-kaufpreis").value = filters.kaufpreis;
+    document.getElementById("modal-filter").hidden = false;
+  }
+  function closeFilterSheet() {
+    document.getElementById("modal-filter").hidden = true;
+    document.getElementById("btn-filter").classList.toggle(
+      "active",
+      isFilterActive(state.activeTab === "inventory" ? state.invFilters : state.salesFilters)
+    );
+  }
+  function updateFiltersLive() {
+    const filters = {
+      marke: document.getElementById("s-marke").value,
+      modell: document.getElementById("s-modell").value,
+      vin: document.getElementById("s-vin").value,
+      kennzeichen: document.getElementById("s-kennzeichen").value,
+      erstzulassung: document.getElementById("s-erstzulassung").value,
+      km: document.getElementById("s-km").value,
+      kaufpreis: document.getElementById("s-kaufpreis").value,
+    };
+    if (state.activeTab === "inventory") {
+      state.invFilters = filters;
+      renderInventory();
+    } else {
+      state.salesFilters = filters;
+      renderSales();
+    }
+  }
+  function resetFilterSheet() {
+    ["s-marke","s-modell","s-vin","s-kennzeichen","s-erstzulassung","s-km","s-kaufpreis"].forEach(function (id) {
+      document.getElementById(id).value = "";
+    });
+    updateFiltersLive();
+  }
+
+  // ---------------------------------------------------------------- EXPORT / IMPORT
+  async function exportData() {
+    const payload = JSON.stringify({ inventory: state.inventory, sales: state.sales, nextId: state.nextId }, null, 2);
+    const blob = new Blob([payload], { type: "application/json" });
+    const file = new File([blob], "auto_inventar.json", { type: "application/json" });
+
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: "auto_inventar.json" });
+        showToast("Exportiert");
+        return;
+      } catch (e) {
+        // Nutzer hat das Teilen-Menü abgebrochen - kein Fehler.
+        return;
+      }
+    }
+
+    // Fallback: normaler Download-Link
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "auto_inventar.json";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
+    showToast("Download gestartet");
+  }
+
+  function importData(file) {
+    const reader = new FileReader();
+    reader.onload = function () {
+      try {
+        const parsed = JSON.parse(reader.result);
+        if (!Array.isArray(parsed.inventory) || !Array.isArray(parsed.sales)) {
+          showToast("Ungültige Datei");
+          return;
+        }
+        openConfirm({
+          title: "Daten importieren",
+          message: "Aktuelle Daten auf diesem Gerät durch die Datei ersetzen? (" +
+            parsed.inventory.length + " Fahrzeuge, " + parsed.sales.length + " Verkäufe)",
+          warning: "Die bisherigen Daten auf diesem Gerät werden überschrieben.",
+          confirmLabel: "Importieren",
+          onConfirm: function () {
+            state.inventory = parsed.inventory;
+            state.sales = parsed.sales;
+            state.nextId = parsed.nextId || (Math.max(0, ...parsed.inventory.map(function(c){return c.id||0;}), ...parsed.sales.map(function(c){return c.id||0;})) + 1);
+            saveData();
+            renderInventory();
+            renderSales();
+            showToast("Import abgeschlossen");
+          },
+        });
+      } catch (e) {
+        showToast("Datei konnte nicht gelesen werden");
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  // ---------------------------------------------------------------- EVENT WIRING
+  function wireEvents() {
+    document.getElementById("tab-inventory").onclick = function () { setActiveTab("inventory"); };
+    document.getElementById("tab-sales").onclick = function () { setActiveTab("sales"); };
+
+    document.getElementById("fab-add").onclick = function () { openCarForm(null); };
+    document.getElementById("form-cancel").onclick = closeCarForm;
+    document.getElementById("form-save").onclick = saveCarForm;
+
+    document.getElementById("btn-filter").onclick = openFilterSheet;
+    document.getElementById("filter-done").onclick = closeFilterSheet;
+    document.getElementById("filter-reset").onclick = resetFilterSheet;
+    ["s-marke","s-modell","s-vin","s-kennzeichen","s-erstzulassung","s-km","s-kaufpreis"].forEach(function (id) {
+      document.getElementById(id).addEventListener("input", updateFiltersLive);
+    });
+
+    document.getElementById("sell-cancel").onclick = closeSellModal;
+    document.getElementById("sell-confirm").onclick = confirmSell;
+
+    document.getElementById("confirm-yes").onclick = function () {
+      const fn = state.pendingConfirm;
+      closeConfirm();
+      if (fn) fn();
+    };
+    document.getElementById("confirm-no").onclick = closeConfirm;
+
+    document.getElementById("btn-data").onclick = function () { document.getElementById("modal-data").hidden = false; };
+    document.getElementById("data-done").onclick = function () { document.getElementById("modal-data").hidden = true; };
+    document.getElementById("btn-export").onclick = exportData;
+    document.getElementById("btn-import").onclick = function () { document.getElementById("import-file-input").click(); };
+    document.getElementById("import-file-input").addEventListener("change", function (e) {
+      if (e.target.files && e.target.files[0]) {
+        importData(e.target.files[0]);
+        e.target.value = "";
+      }
+    });
+
+    // Delegated clicks for card action buttons
+    document.getElementById("list-inventory").addEventListener("click", function (e) {
+      const btn = e.target.closest("button[data-action]");
+      if (!btn) {
+        const card = e.target.closest(".car-card");
+        if (card) {
+          const car = state.inventory.find(function (c) { return c.id === Number(card.dataset.id); });
+          if (car) openCarForm(car);
+        }
+        return;
+      }
+      const id = Number(btn.dataset.id);
+      const car = state.inventory.find(function (c) { return c.id === id; });
+      if (!car) return;
+      if (btn.dataset.action === "edit") {
+        openCarForm(car);
+      } else if (btn.dataset.action === "sell") {
+        openSellModal(id);
+      } else if (btn.dataset.action === "delete") {
+        openConfirm({
+          title: "Fahrzeug löschen",
+          message: car.marke + " " + car.modell + " wirklich aus dem Inventar löschen?",
+          confirmLabel: "Löschen",
+          onConfirm: function () {
+            state.inventory = state.inventory.filter(function (c) { return c.id !== id; });
+            saveData();
+            renderInventory();
+            showToast("Fahrzeug gelöscht");
+          },
+        });
+      }
+    });
+
+    document.getElementById("list-sales").addEventListener("click", function (e) {
+      const btn = e.target.closest("button[data-action]");
+      if (!btn) return;
+      const id = Number(btn.dataset.id);
+      const sale = state.sales.find(function (c) { return c.id === id; });
+      if (!sale) return;
+      if (btn.dataset.action === "restore") {
+        openConfirm({
+          title: "Zurück ins Inventar",
+          message: sale.marke + " " + sale.modell + " aus den Verkäufen entfernen und zurück ins Inventar legen?",
+          confirmLabel: "Zurücklegen",
+          onConfirm: function () {
+            state.sales = state.sales.filter(function (c) { return c.id !== id; });
+            const restored = { id: sale.id, marke: sale.marke, modell: sale.modell, vin: sale.vin,
+              kennzeichen: sale.kennzeichen, erstzulassung: sale.erstzulassung, km: sale.km, kaufpreis: sale.kaufpreis };
+            state.inventory.push(restored);
+            saveData();
+            renderSales();
+            renderInventory();
+            showToast("Zurück ins Inventar gelegt");
+          },
+        });
+      } else if (btn.dataset.action === "delete-sale") {
+        openConfirm({
+          title: "Verkauf endgültig löschen",
+          message: sale.marke + " " + sale.modell + " endgültig aus den Verkäufen löschen?",
+          warning: "Das Fahrzeug wird NICHT ins Inventar zurückgelegt und kann danach nicht wiederhergestellt werden.",
+          confirmLabel: "Endgültig löschen",
+          onConfirm: function () {
+            state.sales = state.sales.filter(function (c) { return c.id !== id; });
+            saveData();
+            renderSales();
+            showToast("Verkauf gelöscht");
+          },
+        });
+      }
+    });
+  }
+
+  // ---------------------------------------------------------------- INIT
+  async function init() {
+    wireEvents();
+    await loadData();
+    renderInventory();
+    renderSales();
+    setActiveTab("inventory");
+    document.getElementById("loading-overlay").style.display = "none";
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
